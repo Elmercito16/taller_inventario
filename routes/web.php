@@ -4,6 +4,7 @@ use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\CompraController;
 use App\Http\Controllers\ComprobanteController;
+use App\Http\Controllers\CotizacionController;
 use App\Http\Controllers\KardexController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmpresaController;
@@ -31,6 +32,12 @@ Route::post('/login', [LoginController::class, 'login'])->name('login')->middlew
 // Sin el grupo "web": no abre sesión ni crea filas en la tabla sessions.
 Route::get('/healthz', fn () => response()->json(['ok' => true]))
     ->withoutMiddleware('web');
+
+// PDF de cotización que abre el cliente desde WhatsApp (enlace firmado, sin iniciar sesión)
+Route::get('/c/{id}', [CotizacionController::class, 'publica'])
+    ->whereNumber('id')
+    ->middleware(['signed', 'throttle:30,1'])
+    ->name('cotizaciones.publica');
 
 // Diagnóstico SOLO en entorno local
 if (app()->environment('local')) {
@@ -129,6 +136,18 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/{ticket}/imprimir', [TicketController::class, 'imprimir'])->name('imprimir');
         Route::get('/{ticket}/pdf', [TicketController::class, 'pdf'])->name('pdf');
         Route::post('/{ticket}/anular', [TicketController::class, 'anular'])->name('anular')->middleware('rol:admin,encargado');
+    });
+
+    // ------------------------------
+    // Cotizaciones provisionales (sin inventario, no cuentan en Finanzas)
+    // ------------------------------
+    Route::prefix('cotizaciones')->name('cotizaciones.')->group(function () {
+        Route::get('/', [CotizacionController::class, 'index'])->name('index');
+        Route::get('/nueva', [CotizacionController::class, 'create'])->name('create');
+        Route::post('/', [CotizacionController::class, 'store'])->name('store');
+        Route::get('/{cotizacion}', [CotizacionController::class, 'show'])->name('show');
+        Route::get('/{cotizacion}/pdf', [CotizacionController::class, 'pdf'])->name('pdf');
+        Route::delete('/{cotizacion}', [CotizacionController::class, 'destroy'])->name('destroy')->middleware('rol:admin,encargado');
     });
 
     // ------------------------------

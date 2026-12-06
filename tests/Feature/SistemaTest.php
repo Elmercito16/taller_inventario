@@ -641,6 +641,71 @@ class SistemaTest extends TestCase
         $this->assertSame('VEINTIÚN MIL CON 50/100 SOLES', \App\Support\NumeroALetras::monto(21000.5));
     }
 
+    public function test_cotizacion_completa_y_whatsapp(): void
+    {
+        $this->empresaA->update(['nombre_comercial' => 'TALLER A', 'ruc' => '20123456789']);
+
+        $this->actingAs($this->vendedorA)->get(route('cotizaciones.create'))->assertOk()->assertSee('Guardar cotización');
+        $this->actingAs($this->vendedorA)->get(route('cotizaciones.index'))->assertOk();
+
+        // El total se calcula en el servidor (se ignora cualquier total enviado)
+        $this->actingAs($this->vendedorA)->post(route('cotizaciones.store'), [
+            'cliente_nombre' => 'Juan Pérez',
+            'cliente_telefono' => '987 654 321',
+            'validez_dias' => 10,
+            'observaciones' => 'Incluye IGV',
+            'total' => 1,
+            'items' => [
+                ['descripcion' => 'Llanta 175/70', 'cantidad' => 4, 'precio' => 150],
+                ['descripcion' => 'Alineamiento', 'cantidad' => 1, 'precio' => 60.5],
+            ],
+        ])->assertRedirect();
+
+        $cot = \App\Models\Cotizacion::firstOrFail();
+        $this->assertSame('COT-000001', $cot->numero_formateado);
+        $this->assertSame('660.50', (string) $cot->total);
+        $this->assertSame('51987654321', $cot->whatsapp_numero);
+        $this->assertSame($this->empresaA->id, $cot->empresa_id);
+
+        // No toca stock ni Finanzas
+        $this->assertSame(0, \App\Models\MovimientoInventario::count());
+
+        // Detalle con enlace de WhatsApp al número del cliente
+        $show = $this->actingAs($this->vendedorA)->get(route('cotizaciones.show', $cot));
+        $show->assertOk()->assertSee('Enviar por WhatsApp')->assertSee('https://wa.me/51987654321?text=', false);
+
+        // PDF interno
+        $pdf = $this->actingAs($this->vendedorA)->get(route('cotizaciones.pdf', $cot));
+        $pdf->assertOk();
+        $this->assertSame('application/pdf', $pdf->headers->get('Content-Type'));
+        $this->actingAs($this->vendedorA)->get(route('cotizaciones.pdf', ['cotizacion' => $cot, 'descargar' => 1]))
+            ->assertDownload('Cotizacion_COT-000001.pdf');
+
+        // Enlace público: funciona firmado y sin sesión; sin firma, no
+        $firmado = \Illuminate\Support\Facades\URL::signedRoute('cotizaciones.publica', ['id' => $cot->id]);
+        auth()->logout();
+        $this->get($firmado)->assertOk();
+        $this->get(route('cotizaciones.publica', ['id' => $cot->id]))->assertForbidden();
+
+        // Otra empresa no la ve; el vendedor no puede eliminar; el admin sí
+        $this->actingAs($this->adminB)->get(route('cotizaciones.show', $cot))->assertNotFound();
+        $this->actingAs($this->vendedorA)->delete(route('cotizaciones.destroy', $cot))->assertRedirect(route('dashboard'));
+        $this->assertSame(1, \App\Models\Cotizacion::count());
+        $this->actingAs($this->adminA)->delete(route('cotizaciones.destroy', $cot))->assertRedirect(route('cotizaciones.index'));
+        $this->assertSame(0, \App\Models\Cotizacion::count());
+    }
+
+    public function test_cotizacion_valida_datos(): void
+    {
+        $this->actingAs($this->vendedorA)->post(route('cotizaciones.store'), [
+            'cliente_telefono' => 'abc',
+            'items' => [['descripcion' => '', 'cantidad' => 0, 'precio' => 5]],
+        ])->assertSessionHasErrors(['cliente_telefono', 'items.0.descripcion', 'items.0.cantidad']);
+
+        $this->actingAs($this->vendedorA)->post(route('cotizaciones.store'), ['items' => []])
+            ->assertSessionHasErrors('items');
+    }
+
     public function test_healthz_no_abre_sesion(): void
     {
         $respuesta = $this->get('/healthz');
