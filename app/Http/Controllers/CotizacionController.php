@@ -105,7 +105,9 @@ class CotizacionController extends Controller
     {
         $empresa = auth()->user()->empresa;
         $enlacePublico = $this->enlacePublico($cotizacion);
-        $mensaje = $cotizacion->mensajeWhatsapp($empresa, $enlacePublico);
+        // El enlace al PDF se incluye en el mensaje solo si está activado
+        // (desactivado mientras Chrome marque el dominio como peligroso).
+        $mensaje = $cotizacion->mensajeWhatsapp($empresa, config('sistema.cotizacion_enlace_pdf') ? $enlacePublico : null);
         $whatsapp = 'https://wa.me/' . ($cotizacion->whatsapp_numero ?? '') . '?text=' . rawurlencode($mensaje);
 
         return view('cotizaciones.show', compact('cotizacion', 'empresa', 'whatsapp', 'enlacePublico'));

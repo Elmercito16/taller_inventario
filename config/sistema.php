@@ -16,4 +16,12 @@ return [
      */
     'tickets_en_finanzas' => (bool) env('TICKETS_EN_FINANZAS', true),
 
+    /*
+     * Incluir el enlace "Ver PDF" en el mensaje de WhatsApp de las cotizaciones.
+     * Desactivado mientras Chrome marque multisoft.onrender.com como peligroso:
+     * el mensaje dice que el PDF se envía a continuación. Cuando Google apruebe
+     * el sitio (o uses un dominio propio), activa COTIZACION_ENLACE_PDF=true.
+     */
+    'cotizacion_enlace_pdf' => filter_var(env('COTIZACION_ENLACE_PDF', false), FILTER_VALIDATE_BOOL),
+
 ];

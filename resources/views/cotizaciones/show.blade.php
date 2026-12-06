@@ -22,7 +22,7 @@
         </a>
         <p class="text-center text-xs text-gray-500">
             @if($cotizacion->whatsapp_numero)
-                Se abre el chat de {{ $cotizacion->cliente_telefono }} con el resumen y el enlace al PDF.
+                Se abre el chat de {{ $cotizacion->cliente_telefono }} con el resumen{{ config('sistema.cotizacion_enlace_pdf') ? ' y el enlace al PDF' : '. Luego envíale el PDF con «Compartir archivo PDF»' }}.
             @elseif($cotizacion->cliente_telefono)
                 El número «{{ $cotizacion->cliente_telefono }}» no parece un celular válido: WhatsApp te pedirá elegir el contacto.
             @else

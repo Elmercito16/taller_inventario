@@ -673,6 +673,12 @@ class SistemaTest extends TestCase
         // Detalle con enlace de WhatsApp al número del cliente
         $show = $this->actingAs($this->vendedorA)->get(route('cotizaciones.show', $cot));
         $show->assertOk()->assertSee('Enviar por WhatsApp')->assertSee('https://wa.me/51987654321?text=', false);
+        // Por defecto el mensaje no lleva el enlace al PDF (se envía el archivo aparte)
+        $show->assertSee(rawurlencode('A continuación le envío la cotización en PDF.'), false)
+            ->assertDontSee(rawurlencode('Ver PDF: '), false);
+        config(['sistema.cotizacion_enlace_pdf' => true]);
+        $this->actingAs($this->vendedorA)->get(route('cotizaciones.show', $cot))
+            ->assertSee(rawurlencode('Ver PDF: '), false);
 
         // PDF interno
         $pdf = $this->actingAs($this->vendedorA)->get(route('cotizaciones.pdf', $cot));

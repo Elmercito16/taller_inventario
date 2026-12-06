@@ -122,10 +122,10 @@ class Cotizacion extends Model
         if ($this->observaciones) {
             $lineas[] = 'Nota: ' . $this->observaciones;
         }
-        if ($enlacePdf) {
-            $lineas[] = '';
-            $lineas[] = 'Ver PDF: ' . $enlacePdf;
-        }
+        $lineas[] = '';
+        $lineas[] = $enlacePdf
+            ? 'Ver PDF: ' . $enlacePdf
+            : 'A continuación le envío la cotización en PDF.';
 
         return implode("\n", $lineas);
     }
